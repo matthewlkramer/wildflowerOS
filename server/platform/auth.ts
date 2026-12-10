@@ -105,7 +105,7 @@ export async function setupAuth(app: Express) {
       const saved = (req.session as any).oauthState as { state: string; next: string } | undefined;
       delete (req.session as any).oauthState;
       const { code, state, error } = req.query as Record<string, string | undefined>;
-      if (error) { res.redirect(`/?auth_error=${encodeURIComponent(error)}`); return; }
+      if (error) { res.redirect(`/facilities?auth_error=${encodeURIComponent(error)}`); return; }
       if (!code || !state || !saved || state !== saved.state) { res.status(400).send("Sign-in expired or did not match. Please try again."); return; }
       const c = client(req);
       const { tokens } = await c.getToken(code);
@@ -128,7 +128,7 @@ export async function setupAuth(app: Express) {
     } catch (e) { next(e); }
   });
 
-  const logout = (req: Request, res: Response) => req.logout(() => req.session.destroy(() => { res.clearCookie("connect.sid"); res.redirect("/"); }));
+  const logout = (req: Request, res: Response) => req.logout(() => req.session.destroy(() => { res.clearCookie("connect.sid"); res.redirect("/facilities"); }));
   app.get("/api/logout", logout);
   app.post("/api/logout", logout);
 

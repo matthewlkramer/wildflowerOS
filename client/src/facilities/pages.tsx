@@ -48,7 +48,7 @@ export function SignInPage() {
             <div className="flex gap-2"><input className="flex-1 rounded-md border border-[#cbdad4] px-3 py-2 text-sm" placeholder="tester@school.org" value={devEmail} onChange={(e) => setDevEmail(e.target.value)} /><button className={btn} disabled={!devEmail}>Go</button></div>
           </form>
         ) : null}
-        <p className="mt-6 text-xs text-[#566c66]">Your projects are private to the people you share them with. You choose whether Wildflower's facilities support can see them. <a className="underline" href="/fullapp">About WildflowerOS</a></p>
+        <p className="mt-6 text-xs text-[#566c66]">Your projects are private to the people you share them with. You choose whether Wildflower's facilities support can see them. <a className="underline" href="/">About WildflowerOS</a></p>
       </main>
     </div>
   );

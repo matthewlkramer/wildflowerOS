@@ -33,7 +33,7 @@ This branch (`claude/facilities-platform`) adds the base that WildflowerOS modul
    ```
    `npm ls zod` must show a single 3.25.x. If the SDK gets its own zod 4, `tsc` slows to minutes on `server/platform/mcp/tools.ts`.
 
-3. **Keep drizzle away from the platform tables.** In `drizzle.config.ts` add `schemaFilter: ["public"]` and `tablesFilter: ["!facilities_*", "!platform_*"]` (other modules keep their own Postgres schemas, such as `mywildflower`). Without it, `npm run db:push` would offer to drop them. Never run `db:push` with `--force`.
+3. **Keep drizzle away from the platform tables.** In `drizzle.config.ts` add `schemaFilter: ["public"]` and `tablesFilter: ["!facilities_*", "!platform_*"]` (other modules keep their own Postgres schemas, such as `mywildflower`). Without it, `npm run db:push` would offer to drop them. Never run `db:push` with `--force`. The platform tables, policies and `wf_*` functions live in their own Postgres schema, `platform`, because Replit's publish step diffs only `public` and cannot carry the `wf_app` role or custom functions to production. `migratePlatform()` creates them at startup in each database (and moves any copies an older build left in `public`).
 
 4. **Swap sign-in.** Everywhere the server imports `./replitAuth` (start with `server/routes.ts`), import from `./platform/auth` instead. The exports are the same: `setupAuth`, `isAuthenticated`, `getSession`. Leave `server/replitAuth.ts` in place, unused, for now.
    Check `storage.upsertUser` and `storage.updateUser` in `server/storage.ts`: `upsertGoogleUser` calls `upsertUser({ email, firstName, lastName, profileImageUrl })` with no `id`, expecting the database default to make one. If `upsertUser` requires an id, give it `crypto.randomUUID()` there.

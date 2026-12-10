@@ -18,6 +18,8 @@ async function inTransaction<T>(setup: (c: Client) => Promise<void>, fn: (q: Q) 
   const client = (await pool.connect()) as unknown as Client;
   try {
     await client.query("BEGIN");
+    // Platform tables live in their own schema (see sql/001_platform.sql); public stays reachable.
+    await client.query("SET LOCAL search_path = platform, public");
     await setup(client);
     const q: Q = async (text, params) => (await client.query(text, params)).rows;
     const out = await fn(q);

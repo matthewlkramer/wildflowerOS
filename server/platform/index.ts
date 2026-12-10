@@ -9,7 +9,17 @@ import { facilitiesRouter } from "./facilities/routes";
 import { mountConnector } from "./mcp";
 
 export async function setupPlatform(app: Express): Promise<void> {
-  await migratePlatform();
+  try {
+    await migratePlatform();
+  } catch (err) {
+    // Fail closed for facilities and the connector only: the rest of the site (MyWildflower at "/")
+    // keeps running, and these paths answer 503 until the database problem is fixed.
+    console.error("[platform] database setup failed; facilities and the Claude connector are off:", err);
+    const off = (_req: express.Request, res: express.Response) =>
+      res.status(503).json({ error: "Facilities is temporarily unavailable." });
+    for (const p of ["/api/facilities", "/mcp", "/oauth", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource"]) app.use(p, off);
+    return;
+  }
   mountConnector(app);
   app.use("/api/facilities", express.json({ limit: "2mb" }), facilitiesRouter);
 }

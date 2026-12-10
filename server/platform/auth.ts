@@ -101,6 +101,22 @@ export async function signIn(req: Request, identity: Identity): Promise<SessionU
   return user;
 }
 
+/**
+ * End every session and Claude connection a person has, for when their account is deactivated or
+ * deleted. Returns how many were ended.
+ */
+export async function signOutEverywhere(email: string): Promise<number> {
+  const e = email.toLowerCase();
+  return asSystem(async (q) => {
+    const users = await q<{ id: string }>("SELECT id FROM users WHERE lower(email) = $1", [e]);
+    if (!users.length) return 0;
+    const ids = users.map((u) => u.id);
+    const s = await q("DELETE FROM sessions WHERE sess->'passport'->'user'->>'dbUserId' = ANY($1::text[]) RETURNING sid", [ids]);
+    const t = await q("DELETE FROM platform_mcp_tokens WHERE user_id = ANY($1::uuid[]) RETURNING hash", [ids]);
+    return s.length + t.length;
+  });
+}
+
 /** Where the app's email sign-in page is (EMAIL_LOGIN_PATH, e.g. /login), if it is set up. */
 export const emailLoginPath = () => process.env.EMAIL_LOGIN_PATH || null;
 

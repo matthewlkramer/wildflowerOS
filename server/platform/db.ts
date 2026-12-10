@@ -1,0 +1,64 @@
+// Database access for the platform modules.
+//
+// Rules about who can see and change what live in Postgres (row-level security in sql/001_platform.sql).
+// Every query made on behalf of a person goes through asUser(): one transaction, switched to the
+// restricted wf_app role, with app.user_id set. Code here never filters by user itself, so a forgotten
+// WHERE clause cannot leak another school's data: the database returns only what that person may see.
+
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { pool } from "../db";
+
+export type Q = <T = any>(text: string, params?: unknown[]) => Promise<T[]>;
+
+type Client = { query: (text: string, params?: unknown[]) => Promise<{ rows: any[] }>; release: () => void };
+
+async function inTransaction<T>(setup: (c: Client) => Promise<void>, fn: (q: Q) => Promise<T>): Promise<T> {
+  const client = (await pool.connect()) as unknown as Client;
+  try {
+    await client.query("BEGIN");
+    await setup(client);
+    const q: Q = async (text, params) => (await client.query(text, params)).rows;
+    const out = await fn(q);
+    await client.query("COMMIT");
+    return out;
+  } catch (e) {
+    try { await client.query("ROLLBACK"); } catch { /* connection already gone */ }
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+/** Run fn as this person. Row-level security decides what every query inside can see or change. */
+export function asUser<T>(userId: string, fn: (q: Q) => Promise<T>): Promise<T> {
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) throw new Error("asUser needs a user id");
+  return inTransaction(async (c) => {
+    await c.query("SET LOCAL ROLE wf_app");
+    await c.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+  }, fn);
+}
+
+/**
+ * Run fn as the server itself. Only for sign-in and the Claude connector's token tables, which no
+ * person reads directly. Never use it to read or write school data.
+ */
+export function asSystem<T>(fn: (q: Q) => Promise<T>): Promise<T> {
+  return inTransaction(async () => {}, fn);
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+/** Apply the platform's SQL (idempotent). Called once at startup, before routes are mounted. */
+export async function migratePlatform(): Promise<void> {
+  // The bundled server (esbuild, dist/index.js) does not carry .sql files, so look beside the source too.
+  const candidates = [join(here, "sql", "001_platform.sql"), join(process.cwd(), "server", "platform", "sql", "001_platform.sql")];
+  let sql: string | null = null;
+  for (const p of candidates) { try { sql = readFileSync(p, "utf8"); break; } catch { /* try next */ } }
+  if (!sql) throw new Error("platform migration file not found");
+  await asSystem(async (q) => { await q(sql!); });
+  // Fail closed: if the restricted role is missing, nothing that depends on it may start.
+  const [r] = await asSystem((q) => q<{ ok: boolean }>("SELECT pg_has_role(current_user, 'wf_app', 'MEMBER') AS ok"));
+  if (!r?.ok) throw new Error("database role wf_app is not available to the app's user; access rules cannot be enforced");
+}

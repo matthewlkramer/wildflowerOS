@@ -9,7 +9,9 @@
 // wildflowerschools.org address is Foundation staff (checked in Postgres by wf_is_staff()).
 // Needs SESSION_SECRET.
 
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import express from "express";
+import { rateLimit } from "express-rate-limit";
 import type { Express, NextFunction, Request, RequestHandler, Response } from "express";
 import session from "express-session";
 import connectPg from "connect-pg-simple";
@@ -117,6 +119,18 @@ export async function signOutEverywhere(email: string): Promise<number> {
   });
 }
 
+/**
+ * Temporary test sign-in, for trying the app before the real email sign-in exists. On only while both
+ * TEST_LOGIN_EMAIL and TEST_LOGIN_PASSWORD are set; delete them to turn it off. The address is not
+ * treated as verified, so a test sign-in is never Foundation staff, whatever the address.
+ */
+const testLogin = () => {
+  const email = process.env.TEST_LOGIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.TEST_LOGIN_PASSWORD;
+  return email && password ? { email, password } : null;
+};
+const sameText = (a: string, b: string) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
+
 /** Where the app's email sign-in page is (EMAIL_LOGIN_PATH, e.g. /login), if it is set up. */
 export const emailLoginPath = () => process.env.EMAIL_LOGIN_PATH || null;
 
@@ -171,11 +185,24 @@ export async function setupAuth(app: Express) {
     } catch (e) { next(e); }
   });
 
+  // Temporary test sign-in (see testLogin above). Ten tries per 15 minutes per address.
+  const testLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false, message: "Too many tries. Wait 15 minutes and try again." });
+  app.post("/api/auth/test", testLimit, express.urlencoded({ extended: false, limit: "2kb" }), async (req, res, next) => {
+    const t = testLogin();
+    if (!t) { res.status(404).send("Not found"); return; }
+    const to = safeNext(req.body?.next);
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    const okEmail = sameText(email, t.email);
+    const okPassword = sameText(String(req.body?.password ?? ""), t.password);
+    if (!okEmail || !okPassword) { res.redirect(`/facilities?auth_error=${encodeURIComponent("wrong email or password")}&next=${encodeURIComponent(to)}`); return; }
+    login(req, res, next, { provider: "dev", subject: `test:${t.email}`, email: t.email, emailVerified: false, givenName: t.email.split("@")[0] }, to);
+  });
+
   const logout = (req: Request, res: Response) => req.logout(() => req.session.destroy(() => { res.clearCookie("connect.sid"); res.redirect("/facilities"); }));
   app.get("/api/logout", logout);
   app.post("/api/logout", logout);
 
-  app.get("/api/auth/config", (_req, res) => res.json({ google: googleConfigured(), emailLogin: emailLoginPath(), devLogin: !isProd && process.env.DEV_LOGIN_ENABLED === "1" }));
+  app.get("/api/auth/config", (_req, res) => res.json({ google: googleConfigured(), emailLogin: emailLoginPath(), devLogin: !isProd && process.env.DEV_LOGIN_ENABLED === "1", testLogin: Boolean(testLogin()) }));
 }
 
 export const isAuthenticated: RequestHandler = (req, res, next) => {

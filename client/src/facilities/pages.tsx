@@ -25,7 +25,7 @@ function TopBar({ children }: { children?: React.ReactNode }) {
 
 // ---------- sign-in: what everyone sees at the root when signed out ----------
 export function SignInPage() {
-  const [cfg, setCfg] = useState<{ google: boolean; emailLogin: string | null; devLogin: boolean } | null>(null);
+  const [cfg, setCfg] = useState<{ google: boolean; emailLogin: string | null; devLogin: boolean; testLogin?: boolean } | null>(null);
   const [devEmail, setDevEmail] = useState("");
   useEffect(() => { fetch("/api/auth/config").then((r) => r.json()).then(setCfg).catch(() => setCfg({ google: false, emailLogin: null, devLogin: false })); }, []);
   const params = new URLSearchParams(window.location.search);
@@ -44,7 +44,16 @@ export function SignInPage() {
             Sign in with Google
           </a>
         ) : null}
-        {cfg && !cfg.emailLogin && !cfg.google ? <div className="mt-6"><Note tone="warn">Sign-in isn't switched on for this copy yet.</Note></div> : null}
+        {cfg && !cfg.emailLogin && !cfg.google && !cfg.testLogin ? <div className="mt-6"><Note tone="warn">Sign-in isn't switched on for this copy yet.</Note></div> : null}
+        {cfg?.testLogin ? (
+          <form className="mt-6 space-y-3" method="post" action="/api/auth/test">
+            <input type="hidden" name="next" value={next} />
+            <label className="block text-sm font-medium text-[#294844]">Email<input name="email" type="email" required autoComplete="username" className="mt-1 w-full rounded-md border border-[#cbdad4] px-3 py-2 text-sm" /></label>
+            <label className="block text-sm font-medium text-[#294844]">Password<input name="password" type="password" required autoComplete="current-password" className="mt-1 w-full rounded-md border border-[#cbdad4] px-3 py-2 text-sm" /></label>
+            <button className={`${btn} w-full py-3`}>Sign in</button>
+            <p className="text-xs text-[#566c66]">Temporary test sign-in while the regular sign-in is being set up.</p>
+          </form>
+        ) : null}
         {cfg?.devLogin ? (
           <form className="mt-6 border-t border-[#eef2ee] pt-4" onSubmit={(e) => { e.preventDefault(); window.location.href = `/api/auth/dev?email=${encodeURIComponent(devEmail)}&next=${encodeURIComponent(next)}`; }}>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#566c66]">Development sign-in</p>

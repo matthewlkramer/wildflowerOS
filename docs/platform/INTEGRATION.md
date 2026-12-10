@@ -45,15 +45,14 @@ This branch (`claude/facilities-platform`) adds the base that WildflowerOS modul
    ```
    It must run before Vite's catch-all and before `serveStatic`. `migratePlatform()` stops startup if the database role cannot be created; that is deliberate.
 
-6. **Front end routes** in `client/src/App.tsx`:
-   - `/` signed out: `SignInPage` from `client/src/facilities/pages.tsx`. Signed in: redirect to `/facilities`.
-   - `/facilities`: `ProjectsPage`. `/facilities/:id`: `ProjectPage`. Both need sign-in; signed out, send to `/?next=<path>`.
-   - `/fullapp`: the old splash page (`Landing`) for everyone; signed in, it links to the existing Dashboard.
-   - Move the existing Dashboard from `/` to `/dashboard`, and update links in the app that point to `/` as "home" (sidebar, logo, back buttons) to `/dashboard`.
+6. **Front end routes** in `client/src/App.tsx` (the app is published at mywildflower.replit.app):
+   - `/`: the WildflowerOS splash page (`Landing`) for everyone; signed in, it links to the Dashboard. `/fullapp` shows the same page, for old links.
+   - `/facilities`: signed out, `SignInPage` from `client/src/facilities/pages.tsx`; signed in, `ProjectsPage`. `/facilities/:id`: `ProjectPage`; signed out it shows `SignInPage`, which returns to the page after sign-in.
+   - The Dashboard is at `/dashboard`; in-app "home" links point there.
    - Keep `/accept-invitation` public and keep every other existing route as it is.
-   The facilities pages use plain Tailwind and need nothing from shadcn. They run in light mode; don't apply the app's mobile dark-mode toggle to `/`, `/facilities` or `/oauth`.
+   The facilities pages use plain Tailwind and need nothing from shadcn. They run in light mode; don't apply the app's mobile dark-mode toggle to `/facilities` or `/oauth`.
 
-7. **Secrets.** Development: `DEV_LOGIN_ENABLED=1` turns on a test sign-in by email (refused in production). Both: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `APP_BASE_URL` (the dev URL in development, `https://wildfloweros.replit.app` in production). `SESSION_SECRET` is already set.
+7. **Secrets.** Development: `DEV_LOGIN_ENABLED=1` turns on a test sign-in by email (refused in production). Both: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `APP_BASE_URL` (the dev URL in development, `https://mywildflower.replit.app` in production). `SESSION_SECRET` is already set.
 
 ## Rules for any change after this
 

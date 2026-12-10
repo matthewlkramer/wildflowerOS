@@ -1,13 +1,13 @@
-// Google sign-in for WildflowerOS. Replaces server/replitAuth.ts and keeps its exports
+// Sign-in for WildflowerOS. Replaces server/replitAuth.ts and keeps its exports
 // (getSession, setupAuth, isAuthenticated) and the req.user shape the existing routes read
 // (req.user.dbUserId, req.user.claims.email), so the rest of the app is unchanged.
 //
-// Anyone with a Google account can sign in and becomes a user; no preapproval. Most teacher leaders use
-// their school's Google account, not @wildflowerschools.org. A verified wildflowerschools.org account
-// (Google's signed "hd" claim) is recorded as Foundation staff in platform_identities.
-//
-// Needs secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, and SESSION_SECRET (already set).
-// The Google OAuth client must allow https://<each domain>/api/auth/google/callback as a redirect URI.
+// One sign-in for the whole app. The primary way in is the app's email sign-in (MyWildflower's password
+// or emailed link, at EMAIL_LOGIN_PATH), which calls signIn() once it has checked the person. Google
+// sign-in is optional: it turns on only when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set, with
+// https://<domain>/api/auth/google/callback as a redirect URI. A person with a verified
+// wildflowerschools.org address is Foundation staff (checked in Postgres by wf_is_staff()).
+// Needs SESSION_SECRET.
 
 import { randomBytes } from "node:crypto";
 import type { Express, NextFunction, Request, RequestHandler, Response } from "express";
@@ -51,30 +51,58 @@ function client(req: Request) {
 }
 const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") ? n : "/");
 
-/** Find or create the app user for a verified Google identity, and record the identity. */
-export async function upsertGoogleUser(p: { sub: string; email: string; emailVerified: boolean; hd?: string | null; name?: string; givenName?: string; familyName?: string; picture?: string }): Promise<SessionUser> {
+export type Provider = "google" | "email" | "dev";
+export interface Identity {
+  provider: Provider;
+  subject: string; // the provider's stable id for the person (Google sub, or the email sign-in's user id)
+  email: string;
+  emailVerified: boolean; // only true when the sign-in proved the person controls the address
+  hostedDomain?: string | null; // Google's signed hd claim; for email sign-in, the verified address's domain
+  name?: string; givenName?: string; familyName?: string; picture?: string;
+}
+
+/**
+ * Find or create the app user for a signed-in identity, and record the identity. Foundation staff are
+ * people whose verified address is at wildflowerschools.org (Postgres checks this in wf_is_staff()).
+ */
+export async function upsertIdentity(p: Identity): Promise<SessionUser> {
   const email = p.email.toLowerCase();
   const profile = { email, firstName: p.givenName ?? null, lastName: p.familyName ?? null, profileImageUrl: p.picture ?? null } as any;
-  // Same lookup the Replit sign-in used: by email, so people who signed in before keep their account and roles.
+  // Look up by email, so a person keeps one account however they sign in.
   const existing = await storage.getUserByEmail(email);
   const user = existing
     ? (await storage.updateUser(existing.id, profile), existing)
     : await storage.upsertUser(profile);
-  const hd = p.hd ? p.hd.toLowerCase() : null;
+  const domain = p.provider === "google" ? (p.hostedDomain ?? null) : p.emailVerified ? email.split("@")[1] ?? null : null;
+  const hd = domain ? domain.toLowerCase() : null;
   await asSystem((q) => q(
     `INSERT INTO platform_identities(provider, subject, user_id, email, email_verified, hosted_domain, name, last_login_at)
-     VALUES ('google', $1, $2, $3, $4, $5, $6, now())
+     VALUES ($1, $2, $3, $4, $5, $6, $7, now())
      ON CONFLICT (provider, subject) DO UPDATE SET user_id = EXCLUDED.user_id, email = EXCLUDED.email,
        email_verified = EXCLUDED.email_verified, hosted_domain = EXCLUDED.hosted_domain, name = EXCLUDED.name, last_login_at = now()`,
-    [p.sub, user.id, email, p.emailVerified, hd, p.name ?? null],
+    [p.provider, p.subject, user.id, email, p.emailVerified, hd, p.name ?? null],
   ));
   return {
     dbUserId: user.id,
-    claims: { sub: p.sub, email, first_name: p.givenName, last_name: p.familyName, profile_image_url: p.picture },
+    claims: { sub: `${p.provider}:${p.subject}`, email, first_name: p.givenName, last_name: p.familyName, profile_image_url: p.picture },
     expires_at: Math.floor(Date.now() / 1000) + SESSION_DAYS * 86400,
     isStaff: p.emailVerified && hd === "wildflowerschools.org",
   };
 }
+
+/**
+ * Sign a person in to the whole app (facilities, the Claude connector's consent page, and any other
+ * module). The email sign-in calls this once it has checked the password or emailed link.
+ */
+export async function signIn(req: Request, identity: Identity): Promise<SessionUser> {
+  const user = await upsertIdentity(identity);
+  await new Promise<void>((ok, fail) => req.session.regenerate((err) => (err ? fail(err) : ok())));
+  await new Promise<void>((ok, fail) => req.login(user, (err) => (err ? fail(err) : ok())));
+  return user;
+}
+
+/** Where the app's email sign-in page is (EMAIL_LOGIN_PATH, e.g. /login), if it is set up. */
+export const emailLoginPath = () => process.env.EMAIL_LOGIN_PATH || null;
 
 export async function setupAuth(app: Express) {
   app.set("trust proxy", 1);
@@ -84,15 +112,16 @@ export async function setupAuth(app: Express) {
   passport.serializeUser((user: Express.User, cb) => cb(null, user));
   passport.deserializeUser((user: Express.User, cb) => cb(null, user));
 
-  const login = (req: Request, res: Response, next: NextFunction, user: SessionUser, to: string) =>
-    req.session.regenerate((err) => {
-      if (err) return next(err);
-      req.login(user, (e) => (e ? next(e) : res.redirect(to)));
-    });
+  const login = (req: Request, res: Response, next: NextFunction, identity: Identity, to: string) =>
+    signIn(req, identity).then(() => res.redirect(to), next);
 
   // Start Google sign-in. ?next=/path returns there afterwards.
   app.get("/api/login", (req, res) => {
-    if (!googleConfigured()) { res.status(503).send("Google sign-in is not set up yet (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)."); return; }
+    if (!googleConfigured()) {
+      const path = emailLoginPath();
+      if (path) { res.redirect(`${path}?next=${encodeURIComponent(safeNext(req.query.next))}`); return; }
+      res.status(503).send("Sign-in is not set up yet."); return;
+    }
     const state = randomBytes(16).toString("base64url");
     (req.session as any).oauthState = { state, next: safeNext(req.query.next) };
     req.session.save(() => {
@@ -113,8 +142,7 @@ export async function setupAuth(app: Express) {
       const ticket = await c.verifyIdToken({ idToken: tokens.id_token, audience: process.env.GOOGLE_CLIENT_ID });
       const p = ticket.getPayload();
       if (!p?.sub || !p.email || !p.email_verified) { res.status(400).send("That Google account's email could not be verified."); return; }
-      const user = await upsertGoogleUser({ sub: p.sub, email: p.email, emailVerified: true, hd: p.hd, name: p.name, givenName: p.given_name, familyName: p.family_name, picture: p.picture });
-      login(req, res, next, user, saved.next);
+      login(req, res, next, { provider: "google", subject: p.sub, email: p.email, emailVerified: true, hostedDomain: p.hd, name: p.name, givenName: p.given_name, familyName: p.family_name, picture: p.picture }, saved.next);
     } catch (e) { next(e); }
   });
 
@@ -123,8 +151,7 @@ export async function setupAuth(app: Express) {
     if (isProd || process.env.DEV_LOGIN_ENABLED !== "1") { res.status(404).send("Not found"); return; }
     try {
       const email = String(req.query.email ?? "dev.tl@example-school.org").toLowerCase();
-      const user = await upsertGoogleUser({ sub: `dev:${email}`, email, emailVerified: true, hd: email.split("@")[1] ?? null, givenName: email.split("@")[0] });
-      login(req, res, next, user, safeNext(req.query.next));
+      login(req, res, next, { provider: "dev", subject: email, email, emailVerified: true, givenName: email.split("@")[0] }, safeNext(req.query.next));
     } catch (e) { next(e); }
   });
 
@@ -132,7 +159,7 @@ export async function setupAuth(app: Express) {
   app.get("/api/logout", logout);
   app.post("/api/logout", logout);
 
-  app.get("/api/auth/config", (_req, res) => res.json({ google: googleConfigured(), devLogin: !isProd && process.env.DEV_LOGIN_ENABLED === "1" }));
+  app.get("/api/auth/config", (_req, res) => res.json({ google: googleConfigured(), emailLogin: emailLoginPath(), devLogin: !isProd && process.env.DEV_LOGIN_ENABLED === "1" }));
 }
 
 export const isAuthenticated: RequestHandler = (req, res, next) => {

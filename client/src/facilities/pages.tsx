@@ -25,9 +25,9 @@ function TopBar({ children }: { children?: React.ReactNode }) {
 
 // ---------- sign-in: what everyone sees at the root when signed out ----------
 export function SignInPage() {
-  const [cfg, setCfg] = useState<{ google: boolean; devLogin: boolean } | null>(null);
+  const [cfg, setCfg] = useState<{ google: boolean; emailLogin: string | null; devLogin: boolean } | null>(null);
   const [devEmail, setDevEmail] = useState("");
-  useEffect(() => { fetch("/api/auth/config").then((r) => r.json()).then(setCfg).catch(() => setCfg({ google: false, devLogin: false })); }, []);
+  useEffect(() => { fetch("/api/auth/config").then((r) => r.json()).then(setCfg).catch(() => setCfg({ google: false, emailLogin: null, devLogin: false })); }, []);
   const params = new URLSearchParams(window.location.search);
   const next = params.get("next") || "/facilities";
   const error = params.get("auth_error");
@@ -35,13 +35,16 @@ export function SignInPage() {
     <div className={`${shell} flex items-center justify-center px-4`}>
       <main className="w-full max-w-md rounded-2xl border border-[#cbdad4] bg-white p-8 shadow-sm">
         <h1 className="font-serif text-3xl text-[#137070]">Wildflower Facilities Toolkit</h1>
-        <p className="mt-3 text-sm leading-relaxed text-[#566c66]">Plan, find and lease a space for your school, with Wildflower's guidance and numbers built in. Sign in with any Google account, such as your school's.</p>
+        <p className="mt-3 text-sm leading-relaxed text-[#566c66]">Plan, find and lease a space for your school, with Wildflower's guidance and numbers built in. Sign in with your Wildflower account.</p>
         {error ? <div className="mt-4"><Note tone="bad">Sign-in didn't finish ({error}). Please try again.</Note></div> : null}
-        <a href={`/api/login?next=${encodeURIComponent(next)}`} className={`mt-6 flex w-full items-center justify-center gap-3 rounded-lg border border-[#cbdad4] bg-white px-4 py-3 text-sm font-semibold text-[#294844] shadow-sm hover:bg-[#f4f6f2] ${cfg && !cfg.google ? "pointer-events-none opacity-50" : ""}`}>
-          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
-          Sign in with Google
-        </a>
-        {cfg && !cfg.google ? <p className="mt-2 text-xs text-[#8a2a1f]">Google sign-in isn't set up on this copy yet.</p> : null}
+        {cfg?.emailLogin ? <a href={`${cfg.emailLogin}?next=${encodeURIComponent(next)}`} className={`${btn} mt-6 block w-full py-3 text-center`}>Sign in with your email</a> : null}
+        {cfg?.google ? (
+          <a href={`/api/login?next=${encodeURIComponent(next)}`} className="mt-3 flex w-full items-center justify-center gap-3 rounded-lg border border-[#cbdad4] bg-white px-4 py-3 text-sm font-semibold text-[#294844] shadow-sm hover:bg-[#f4f6f2]">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
+            Sign in with Google
+          </a>
+        ) : null}
+        {cfg && !cfg.emailLogin && !cfg.google ? <div className="mt-6"><Note tone="warn">Sign-in isn't switched on for this copy yet.</Note></div> : null}
         {cfg?.devLogin ? (
           <form className="mt-6 border-t border-[#eef2ee] pt-4" onSubmit={(e) => { e.preventDefault(); window.location.href = `/api/auth/dev?email=${encodeURIComponent(devEmail)}&next=${encodeURIComponent(next)}`; }}>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#566c66]">Development sign-in</p>

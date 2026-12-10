@@ -8,6 +8,7 @@ import { pool } from "../../db";
 process.env.SESSION_SECRET = "test-secret"; process.env.DEV_LOGIN_ENABLED = "1"; process.env.APP_BASE_URL = "http://127.0.0.1:5055";
 process.env.DATABASE_URL = "postgres://appowner:pw@localhost:5432/wfos";
 const app = express();
+process.env.EMAIL_LOGIN_PATH = "/login";
 await setupAuth(app);
 await setupPlatform(app);
 const srv = app.listen(5055);

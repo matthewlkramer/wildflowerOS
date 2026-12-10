@@ -20,7 +20,7 @@ EXCEPTION WHEN others THEN NULL; -- already granted
 END $$;
 GRANT USAGE ON SCHEMA public TO wf_app;
 
--- ---------- identities: how a person signs in (Google today; others later) ----------
+-- ---------- identities: how a person signs in (email sign-in, Google optional) ----------
 CREATE TABLE IF NOT EXISTS platform_identities (
   provider       text        NOT NULL CHECK (provider IN ('google')),
   subject        text        NOT NULL,
@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS platform_identities (
   PRIMARY KEY (provider, subject)
 );
 CREATE INDEX IF NOT EXISTS platform_identities_user ON platform_identities(user_id);
+-- 'email': the app's own email sign-in (MyWildflower's password or emailed link), which proves the address.
+ALTER TABLE platform_identities DROP CONSTRAINT IF EXISTS platform_identities_provider_check;
+ALTER TABLE platform_identities ADD CONSTRAINT platform_identities_provider_check CHECK (provider IN ('google', 'email', 'dev'));
 
 -- ---------- Claude connector (OAuth for the MCP server) ----------
 CREATE TABLE IF NOT EXISTS platform_mcp_clients (

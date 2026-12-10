@@ -52,7 +52,7 @@ This branch (`claude/facilities-platform`) adds the base that WildflowerOS modul
    - Keep `/accept-invitation` public and keep every other existing route as it is.
    The facilities pages use plain Tailwind and need nothing from shadcn. They run in light mode; don't apply the app's mobile dark-mode toggle to `/facilities` or `/oauth`.
 
-7. **Secrets.** Development: `DEV_LOGIN_ENABLED=1` turns on a test sign-in by email (refused in production). Both: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `APP_BASE_URL` (the dev URL in development, `https://mywildflower.replit.app` in production). `SESSION_SECRET` is already set.
+7. **Secrets and sign-in.** One sign-in for the whole app: the email sign-in (MyWildflower's password or emailed link) checks the person, then calls `signIn(req, { provider: "email", subject, email, emailVerified: true, givenName, familyName })` from `server/platform/auth.ts`, which creates the shared session every module reads. Set `EMAIL_LOGIN_PATH` (for example `/login`) once that page exists; `/api/login` and the facilities sign-in page then send people there. Google sign-in stays off unless `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Development: `DEV_LOGIN_ENABLED=1` turns on a test sign-in by email (refused in production). Both: `APP_BASE_URL` (the dev URL in development, `https://mywildflower.replit.app` in production). `SESSION_SECRET` is already set.
 
 ## Rules for any change after this
 

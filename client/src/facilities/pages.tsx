@@ -1,10 +1,12 @@
-// The facilities pages: Google sign-in (the site's front door), the list of projects, and a project.
+// The facilities pages: the sign-in page, the list of projects, and a project.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useRoute } from "wouter";
 import { api, type HistoryEntry, type Project, type ProjectSummary } from "./api";
 import { After, Afford, Lease, Loi, OurSchool, Prework1, Prework2, Reno, Search, StartHere, STEPS, Visit, type StepKey, type StepProps } from "./steps";
 import { Badge, Card, EditCtx, Note } from "./ui";
 import { useProject } from "./useProject";
+// The "App feedback" link (screenshot plus a note); the component lives with the feedback module's files.
+import { FeedbackButton } from "./FeedbackButton";
 
 const shell = "min-h-screen bg-[#f4f6f2] text-[#294844]";
 const btn = "rounded-md bg-[#137070] px-4 py-2 text-sm font-semibold text-[#fffdf8] hover:bg-[#0f5b5b] disabled:opacity-50";
@@ -17,7 +19,7 @@ function TopBar({ children }: { children?: React.ReactNode }) {
     <header className="border-b border-[#cbdad4] bg-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/facilities" className="font-serif text-xl text-[#137070]">Wildflower Facilities Toolkit</Link>
-        <div className="flex items-center gap-4 text-sm">{children}{me ? <span className="hidden text-[#566c66] sm:inline">{me.email}{me.isStaff ? " · staff" : ""}</span> : null}<a className="text-[#137070] hover:underline" href="/api/logout">Sign out</a></div>
+        <div className="flex items-center gap-4 text-sm">{children}{me ? <span className="hidden text-[#566c66] sm:inline">{me.email}{me.isStaff ? " · staff" : ""}</span> : null}<FeedbackButton /><a className="text-[#137070] hover:underline" href="/api/logout">Sign out</a></div>
       </div>
     </header>
   );

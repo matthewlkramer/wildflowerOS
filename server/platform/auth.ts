@@ -131,6 +131,11 @@ const testLogin = () => {
 };
 const sameText = (a: string, b: string) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 
+type SignOutHook = (req: Request, res: Response) => unknown | Promise<unknown>;
+const signOutHooks: SignOutHook[] = [];
+/** Register something to run when a person signs out at /api/logout, before the session ends (e.g. clear a module's own cookies). */
+export function onSignOut(fn: SignOutHook): void { if (!signOutHooks.includes(fn)) signOutHooks.push(fn); }
+
 /** Where the app's email sign-in page is (EMAIL_LOGIN_PATH, e.g. /login), if it is set up. */
 export const emailLoginPath = () => process.env.EMAIL_LOGIN_PATH || null;
 
@@ -198,7 +203,11 @@ export async function setupAuth(app: Express) {
     login(req, res, next, { provider: "dev", subject: `test:${t.email}`, email: t.email, emailVerified: false, givenName: t.email.split("@")[0] }, to);
   });
 
-  const logout = (req: Request, res: Response) => req.logout(() => req.session.destroy(() => { res.clearCookie("connect.sid"); res.redirect("/facilities"); }));
+  const logout = async (req: Request, res: Response) => {
+    // Let other modules end their own sign-in too (one sign-out for the whole app). A failing hook never blocks sign-out.
+    for (const fn of signOutHooks) { try { await fn(req, res); } catch (e) { console.error("[platform] sign-out hook failed:", e); } }
+    req.logout(() => req.session.destroy(() => { res.clearCookie("connect.sid"); res.redirect("/facilities"); }));
+  };
   app.get("/api/logout", logout);
   app.post("/api/logout", logout);
 

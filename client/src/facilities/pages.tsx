@@ -60,7 +60,7 @@ export function SignInPage() {
             <div className="flex gap-2"><input className="flex-1 rounded-md border border-[#cbdad4] px-3 py-2 text-sm" placeholder="tester@school.org" value={devEmail} onChange={(e) => setDevEmail(e.target.value)} /><button className={btn} disabled={!devEmail}>Go</button></div>
           </form>
         ) : null}
-        <p className="mt-6 text-xs text-[#566c66]">Your projects are private to the people you share them with. You choose whether Wildflower's facilities support can see them. <a className="underline" href="/">About WildflowerOS</a></p>
+        <p className="mt-6 text-xs text-[#566c66]">Your projects are private to the people you share them with. You choose whether Wildflower's facilities support can see them. <a className="underline" href="/">About MyWildflower</a></p>
       </main>
     </div>
   );
@@ -108,7 +108,7 @@ export function ProjectsPage() {
           </Card>
         ) : null}
         <Card title="Use it with Claude">
-          <p className="text-sm text-[#566c66]">If you use Claude, add WildflowerOS as a connector (Settings, then Connectors, then Add custom connector) with this address: <code className="rounded bg-[#f4f6f2] px-1.5 py-0.5">{window.location.origin}/mcp</code>. Claude can then read your project, fill it in as you talk, and review a lease against the checklist, with the same numbers you see here.</p>
+          <p className="text-sm text-[#566c66]">If you use Claude, add MyWildflower as a connector (Settings, then Connectors, then Add custom connector) with this address: <code className="rounded bg-[#f4f6f2] px-1.5 py-0.5">{window.location.origin}/mcp</code>. Claude can then read your project, fill it in as you talk, and review a lease against the checklist, with the same numbers you see here.</p>
         </Card>
       </main>
     </div>

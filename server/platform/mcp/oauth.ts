@@ -1,7 +1,7 @@
-// WildflowerOS as an OAuth authorization server for the Claude connector.
+// MyWildflower as an OAuth authorization server for the Claude connector.
 // Adapted from Wildflower Wisdom's connector (WildflowerSchools/wfwisdom apps/api/src/mcp/oauth.ts).
 //
-// Claude holds an opaque token that means "this WildflowerOS user", issued here after the person signs
+// Claude holds an opaque token that means "this MyWildflower user", issued here after the person signs
 // in with Google (the web app's own sign-in) and approves. Every tool call then runs as that user, with
 // the same database rules as the web app. Tokens are stored hashed.
 
@@ -105,7 +105,7 @@ export function page(title: string, body: string): string {
 <main style="max-width:480px;margin:10vh auto;padding:28px;background:#fff;border:1px solid #cbdad4;border-radius:12px">
 <h1 style="font-family:Garamond,'Times New Roman',serif;font-weight:500;color:#137070;margin:0 0 12px;font-size:1.7rem">${esc(title)}</h1>${body}</main></body></html>`;
 }
-const problem = (res: Response, status: number, message: string) => { res.status(status).type("html").send(page("WildflowerOS", `<p>${esc(message)}</p><p>Go back to Claude and try connecting again.</p>`)); };
+const problem = (res: Response, status: number, message: string) => { res.status(status).type("html").send(page("MyWildflower", `<p>${esc(message)}</p><p>Go back to Claude and try connecting again.</p>`)); };
 
 /** The pages a person sees while connecting. Approval is a one-time link only their consent page showed. */
 export const oauthPagesRouter = Router();
@@ -129,10 +129,10 @@ oauthPagesRouter.get("/consent", async (req, res) => {
     const name = client?.client_name?.trim() || "An application";
     const host = new URL(g.redirect_uri).host;
     const display = [user.claims.first_name, user.claims.last_name].filter(Boolean).join(" ") || user.claims.email;
-    res.type("html").send(page("Connect to WildflowerOS", `
-<p><strong>${esc(name)}</strong> is asking to use WildflowerOS as you.</p>
+    res.type("html").send(page("Connect to MyWildflower", `
+<p><strong>${esc(name)}</strong> is asking to use MyWildflower as you.</p>
 <p style="background:#e1f3f0;border-radius:8px;padding:10px 12px;margin:14px 0">${esc(display)}<br><span style="color:#566c66">${esc(user.claims.email)}${user.isStaff ? " · Wildflower Foundation staff" : ""}</span></p>
-<p>It will be able to see and change the facilities projects you can see and change in WildflowerOS, and nothing else. Everything it changes is recorded in the project's history.</p>
+<p>It will be able to see and change the facilities projects you can see and change in MyWildflower, and nothing else. Everything it changes is recorded in the project's history.</p>
 <p style="color:#566c66;font-size:.9rem">After you approve, you will be sent to <strong>${esc(host)}</strong>. Only continue if you started this from Claude.</p>
 <p style="display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 0">
 <a href="/oauth/approve?g=${encodeURIComponent(id)}&amp;t=${approve}" style="background:#137070;color:#fffdf8;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:8px">Allow</a>

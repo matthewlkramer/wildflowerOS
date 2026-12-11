@@ -58,10 +58,10 @@ export function mountConnector(app: Express): void {
   // A client registers once and keeps its secret; an expiring secret would quietly disconnect everyone.
   app.use("/oauth/register", clientRegistrationHandler({ clientsStore: oauthProvider.clientsStore, clientSecretExpirySeconds: 0, rateLimit: { windowMs: 3600_000, limit: 300 } }));
   app.use("/oauth/revoke", revocationHandler({ provider: oauthProvider }));
-  app.use(mcpAuthMetadataRouter({ oauthMetadata: metadata, resourceServerUrl: resource, scopesSupported: [SCOPE], resourceName: "WildflowerOS" }));
+  app.use(mcpAuthMetadataRouter({ oauthMetadata: metadata, resourceServerUrl: resource, scopesSupported: [SCOPE], resourceName: "MyWildflower" }));
   const open = (res: Response) => { res.setHeader("access-control-allow-origin", "*"); res.setHeader("cache-control", "no-store"); return res; };
   // Clients look for discovery documents in more than one place; answer the other common one too.
-  app.get("/.well-known/oauth-protected-resource", (_req, res) => { open(res).json({ resource: resource.href, authorization_servers: [issuer.href], scopes_supported: [SCOPE], resource_name: "WildflowerOS" }); });
+  app.get("/.well-known/oauth-protected-resource", (_req, res) => { open(res).json({ resource: resource.href, authorization_servers: [issuer.href], scopes_supported: [SCOPE], resource_name: "MyWildflower" }); });
   app.get("/.well-known/oauth-authorization-server/mcp", (_req, res) => { open(res).json(metadata); });
   // Anything else under /.well-known is a plain 404, not the web app's HTML page.
   app.use("/.well-known", (_req, res) => { open(res).status(404).json({ error: "not_found" }); });
@@ -74,7 +74,7 @@ export function mountConnector(app: Express): void {
   app.post("/mcp", bearer, perUser, express.json({ limit: "1mb" }), async (req: Request, res: Response) => {
     try {
       const user = await connectorUser(String(req.auth?.extra?.userId ?? ""));
-      if (!user) { rpcError(res, 401, "This connection is no longer valid. Reconnect WildflowerOS."); return; }
+      if (!user) { rpcError(res, 401, "This connection is no longer valid. Reconnect MyWildflower."); return; }
       const server = buildServer(user, base);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       res.on("close", () => { void transport.close(); void server.close(); });
@@ -82,7 +82,7 @@ export function mountConnector(app: Express): void {
       await transport.handleRequest(req, res, req.body);
     } catch (e) {
       console.error("connector request failed:", (e as Error).message);
-      if (!res.headersSent) rpcError(res, 500, "WildflowerOS could not handle that request.");
+      if (!res.headersSent) rpcError(res, 500, "MyWildflower could not handle that request.");
     }
   });
   app.get("/mcp", (_req, res) => { res.setHeader("allow", "POST"); rpcError(res, 405, "Use POST."); });

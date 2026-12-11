@@ -1,11 +1,11 @@
 ---
 name: facilities-toolkit
-description: Help a Wildflower school team find, afford and lease a space with the Facilities Toolkit in WildflowerOS. Use for any question about a school's space search, rent, a landlord's offer, a letter of intent or a lease.
+description: Help a Wildflower school team find, afford and lease a space with the Facilities Toolkit in MyWildflower. Use for any question about a school's space search, rent, a landlord's offer, a letter of intent or a lease.
 ---
 
 # Facilities toolkit
 
-Amy Gips's Facilities Toolkit, held in WildflowerOS. It takes a team from "we should start looking" to a signed lease and an open school, and back in any time rent gets hard. The WildflowerOS connector holds the school's project and runs every formula. This skill is how to work through it with a team.
+Amy Gips's Facilities Toolkit, held in MyWildflower. It takes a team from "we should start looking" to a signed lease and an open school, and back in any time rent gets hard. The MyWildflower connector holds the school's project and runs every formula. This skill is how to work through it with a team.
 
 ## Before anything else
 

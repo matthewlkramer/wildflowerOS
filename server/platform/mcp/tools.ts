@@ -14,7 +14,8 @@ import { CONTENT } from "@shared/facilities/content";
 import { blankState, MAX_SPACES, type FacilitiesState } from "@shared/facilities/model";
 import * as svc from "../facilities/service";
 
-export interface ConnectorUser { id: string; email: string; isStaff: boolean }
+import { connectorContext, connectorModules, type ConnectorUser } from "./modules";
+export type { ConnectorUser } from "./modules";
 
 export const SERVER_INSTRUCTIONS = `MyWildflower holds a Wildflower school's working tools. Today that is the Facilities Toolkit (Amy Gips's toolkit for planning, finding and leasing a school space), as projects the person can see.
 
@@ -158,7 +159,8 @@ const projectId = z.string().describe("The project's id, from facilities_list_pr
 const changeSchema = z.object({ path: z.string().describe('Dot path from facilities_get_section, e.g. "school.tuition", "spaces.0.sqft", "prework1.team.1.name"'), value: z.union([z.string(), z.number(), z.null()]) });
 
 export function buildServer(user: ConnectorUser, base: string): McpServer {
-  const server = new McpServer({ name: "MyWildflower", version: "0.1.0" }, { instructions: SERVER_INSTRUCTIONS });
+  const extra = connectorModules().map((m) => m.instructions).filter(Boolean).join("\n\n");
+  const server = new McpServer({ name: "MyWildflower", version: "0.1.0" }, { instructions: extra ? `${SERVER_INSTRUCTIONS}\n\n${extra}` : SERVER_INSTRUCTIONS });
   const uid = user.id;
 
   server.registerTool("facilities_list_projects", {
@@ -267,5 +269,10 @@ export function buildServer(user: ConnectorUser, base: string): McpServer {
     inputSchema: { project_id: projectId, share: z.boolean() },
   }, (a) => run(async () => ok(await svc.setWildflowerSharing(uid, a.project_id, a.share, "claude"))));
 
+  // Tools from the app's other modules (see ./modules.ts). One module failing must not take the rest down.
+  const ctx = connectorContext(user, base);
+  for (const m of connectorModules()) {
+    try { m.register(server, ctx); } catch (e) { console.error(`connector module ${m.name} failed to register:`, (e as Error).message); }
+  }
   return server;
 }

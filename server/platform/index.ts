@@ -8,6 +8,8 @@ import { migratePlatform } from "./db";
 import { facilitiesRouter } from "./facilities/routes";
 import { mountConnector } from "./mcp";
 
+export { registerConnectorModule, type ConnectorContext, type ConnectorModule, type ConnectorUser } from "./mcp/modules";
+
 let ready = false;
 /** True once the database rules are in place. Until then facilities and the connector answer 503. */
 export const platformReady = () => ready;

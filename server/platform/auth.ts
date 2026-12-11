@@ -127,6 +127,9 @@ export async function signOutEverywhere(email: string): Promise<number> {
 const testLogin = () => {
   const email = process.env.TEST_LOGIN_EMAIL?.trim().toLowerCase();
   const password = process.env.TEST_LOGIN_PASSWORD;
+  // Never alongside the real sign-in: once EMAIL_LOGIN_PATH (or Google) is set up, the test sign-in is off
+  // even if its secrets were left behind.
+  if (process.env.EMAIL_LOGIN_PATH || googleConfigured()) return null;
   return email && password ? { email, password } : null;
 };
 const sameText = (a: string, b: string) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());

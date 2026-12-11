@@ -18,9 +18,12 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function prepare(): Promise<void> {
   for (let attempt = 1; !ready; attempt++) {
     try {
-      await migratePlatform();
+      // Never wait forever on one attempt: a connection that neither opens nor fails is given up on and retried.
+      let timer: NodeJS.Timeout | undefined;
+      const giveUp = new Promise<never>((_ok, fail) => { timer = setTimeout(() => fail(new Error("database setup took longer than 45 seconds")), 45_000); });
+      try { await Promise.race([migratePlatform(), giveUp]); } finally { clearTimeout(timer); }
       ready = true;
-      if (attempt > 1) console.log(`[platform] database setup succeeded on attempt ${attempt}; facilities and the Claude connector are on`);
+      console.log(`[platform] database rules in place (attempt ${attempt})`);
     } catch (err) {
       console.error(`[platform] database setup failed (attempt ${attempt}); facilities and the Claude connector are off until it succeeds:`, err);
       await wait(Math.min(60_000, 5_000 * attempt));

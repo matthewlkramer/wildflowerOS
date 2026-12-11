@@ -9,7 +9,19 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pool } from "../db";
+import pg from "pg";
+
+// The platform keeps its own small pool on the plain Postgres driver. The app's main pool uses the
+// serverless WebSocket driver, which can throw an uncaught error (and leave the caller waiting forever)
+// when a connection fails while the server is starting; this one fails with an ordinary error we can retry.
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 10,
+  connectionTimeoutMillis: 15_000,
+  idleTimeoutMillis: 30_000,
+  keepAlive: true,
+});
+pool.on("error", (err) => console.error("[platform] idle database connection error:", err.message));
 
 export type Q = <T = any>(text: string, params?: unknown[]) => Promise<T[]>;
 

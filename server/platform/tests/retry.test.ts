@@ -1,0 +1,17 @@
+import express from "express";
+process.env.SESSION_SECRET ||= "x".repeat(32);
+const db = await import("../server/db");
+const realConnect = db.pool.connect.bind(db.pool);
+let fails = 2;
+(db.pool as any).connect = async (...a: any[]) => { if (fails-- > 0) throw new Error("Connection terminated due to connection timeout"); return (realConnect as any)(...a); };
+const { setupPlatform, platformReady } = await import("../server/platform/index");
+const app = express();
+const t0 = Date.now();
+const p = setupPlatform(app);
+const srv = app.listen(0); const base = `http://localhost:${(srv.address() as any).port}`;
+await new Promise((r) => setTimeout(r, 500));
+let r = await fetch(base + "/api/facilities/content"); console.log("during", r.status, await r.text(), "ready", platformReady());
+await p; console.log("setup resolved after", Math.round((Date.now() - t0) / 1000), "s ready", platformReady());
+r = await fetch(base + "/api/facilities/content"); console.log("after", r.status);
+r = await fetch(base + "/mcp", { method: "POST" }); console.log("mcp", r.status);
+srv.close(); process.exit(0);

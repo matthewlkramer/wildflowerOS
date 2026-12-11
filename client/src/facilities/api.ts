@@ -13,7 +13,7 @@ export class ApiError extends Error { constructor(message: string, public status
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api/facilities${path}`, { method, credentials: "include", headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(data.message ?? `Request failed (${r.status})`, r.status, data);
+  if (!r.ok) throw new ApiError(data.message ?? data.error ?? `Request failed (${r.status})`, r.status, data);
   return data as T;
 }
 

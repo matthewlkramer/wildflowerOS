@@ -6,7 +6,7 @@
 // WHERE clause cannot leak another school's data: the database returns only what that person may see.
 
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -68,9 +68,17 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** Apply the platform's SQL (idempotent) if it has changed, and check the restricted role. Called at startup. */
 export async function migratePlatform(): Promise<void> {
   // The bundled server (esbuild, dist/index.js) does not carry .sql files, so look beside the source too.
-  const candidates = [join(here, "sql", "001_platform.sql"), join(process.cwd(), "server", "platform", "sql", "001_platform.sql")];
+  // Every .sql file in the folder runs, in name order (001_platform.sql first); each must be safe to run again.
+  const dirs = [join(here, "sql"), join(process.cwd(), "server", "platform", "sql")];
   let sql: string | null = null;
-  for (const p of candidates) { try { sql = readFileSync(p, "utf8"); break; } catch { /* try next */ } }
+  for (const d of dirs) {
+    try {
+      const files = readdirSync(d).filter((f) => f.endsWith(".sql")).sort();
+      if (!files.includes("001_platform.sql")) continue;
+      sql = files.map((f) => `-- ${f}\n${readFileSync(join(d, f), "utf8")}`).join("\n");
+      break;
+    } catch { /* try next */ }
+  }
   if (!sql) throw new Error("platform migration file not found");
   const version = createHash("sha256").update(sql).digest("hex");
   // The SQL changes table definitions, which needs exclusive locks. Run it only when it has changed
